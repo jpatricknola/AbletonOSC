@@ -235,13 +235,11 @@ With `EnvelopeEvent` (`time`, `value`, `control_coefficients`) and
 `EnvelopeEventControlCoefficients` (`x1`, `y1`, `x2`, `y2`), that is
 breakpoint-level automation editing including curve shape.
 
-FORK_GAPS.md § "`Clip` envelopes — the flag ships, the contents do not"
-already records the *Clip*-side gap honestly, and the generated `Clip` table
-lists `automation_envelope`, `automation_envelopes`,
-`create_automation_envelope`, `clear_envelope` and `clear_all_envelopes` as
-gaps. What no part of the file says is what you can do once you hold an
-`Envelope` — the entry describes a closed door without describing the room.
-Anyone sizing that work from FORK_GAPS.md alone would size it wrong.
+**Acted on, 2026-12-31.** `value_at_time`, `events_in_range`, `create_event` and
+`delete_events_in_range` are now behind `/live/clip/{add,get,remove}/envelope_events`
+and `/live/clip/clear_envelope` (`API.md` § "Clip envelopes (automation)").
+Curves, `insert_step` and `parameter` are not; FORK_GAPS.md § "`Clip` envelopes —
+what the event addresses leave out" records them.
 
 **`Live.Application.ControlSurfaceProxy` — 12 members.** `send_midi`,
 `fetch_received_midi_messages`, `fetch_received_values`, `grab_control`,
@@ -414,9 +412,14 @@ implementation of how Ableton themselves flatten those objects onto a wire**,
 which is the genuinely hard part of the `Live.Envelope` work identified above,
 and the question the "object-valued members" shape gap has no answer for.
 
-**Read `_MxDCore/Conversions/` before designing the envelope addresses.** That
-is the whole of what remains of this section, and it is a reading task, not a
-tooling one.
+**`EnvelopeEvents` was read on 2026-12-31**, from the shipped bytecode, before the
+envelope addresses were built. Ableton constructs `EnvelopeEvent(time=, value=)`
+and applies `control_coefficients` separately, and its JSON form carries
+`event.value` as is. This fork copied the constructor form but not the value:
+measured, `event.value` reads back in different units from the ones
+`create_event` takes, so the addresses read through `value_at_time`. The other
+converters are unread, and worth reading before the routing, tuning and
+warp-marker shapes are designed.
 
 ### As originally filed
 
@@ -741,9 +744,9 @@ and any claim in that form should be read as the first thing.
 4. ~~**Decide on blind spot 3 explicitly.**~~ Measured, and re-scoped — see
    that section. Walking the non-`Live` packages is out of scope, with the
    reason recorded: they are clients of the `Live` API, not more of it. What
-   replaced it is narrower and concrete: **read `_MxDCore/Conversions/` before
-   designing the `Live.Envelope` addresses**, because it is Ableton's own
-   answer to the object-valued wire-shape question those addresses raise.
+   replaced it was narrower and concrete: read `_MxDCore/Conversions/` before
+   designing the `Live.Envelope` addresses. Done, 2026-12-31, for
+   `EnvelopeEvents`; the finding is in that section.
 
 5. ~~**Close the reachability gap by following type edges (blind spot 4).**~~
    Measured and declined for the method channel — 56 of 61 types already

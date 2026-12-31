@@ -94,6 +94,23 @@ flags must not alter validation behavior.
 
 **Affected area:** `manager.py`, application API documentation and tests.
 
+### Report a reply too large to send
+
+
+**Priority:** Low — silent only for very large replies
+
+macOS refuses a UDP datagram over 9216 bytes (`net.inet.udp.maxdgram`).
+`OSCServer.send` runs outside `_dispatch`'s `try`, so an oversize reply raises
+into `process()`'s per-datagram catch: the client gets no reply and no
+`/live/error ["request", ...]`, at most an uncorrelatable `"log"` line. (Read from
+the code, not provoked.) Any large list reply is exposed, notes included.
+`/live/clip/get/envelope_events` avoids it with a cap of its own.
+
+Outcome: a reply that cannot be sent produces a structured error naming the
+request.
+
+**Affected area:** `abletonosc/osc_server.py`, `API.md`, `SESHAT.md`.
+
 ### Bound `/live/application/dump_lom`'s output path
 
 

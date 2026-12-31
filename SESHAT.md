@@ -1640,12 +1640,13 @@ so treat any merge that reverts one as a regression, not a preference.
 
 ### Seshat's own handlers
 
-Three modules that upstream has no equivalent of. Each carries its own header
+Four modules that upstream has no equivalent of. Each carries its own header
 comment explaining what it adds and why. They are registered at the end of
-`manager.py`'s handler list; position is not load-bearing. (`groove.py` is a
-fourth fork-owned handler module, documented in the Groove Pool entry above
+`manager.py`'s handler list; position is not load-bearing. (`groove.py` is
+another fork-owned handler module, documented in the Groove Pool entry above
 instead of here because it is inseparable from the `song.py` and `clip.py`
-edits it serves.)
+edits it serves. `conversions.py` is one too, documented in its own docstring
+and in `API.md` § "Conversions".)
 
 - **`abletonosc/browser.py`** — `/live/browser/*`. Upstream exposes no browser
   API at all. Indexing, search, load-onto-track, bulk export to JSON, and
@@ -1786,6 +1787,33 @@ edits it serves.)
 - **`abletonosc/song_structure.py`** — `/live/song/{start,stop}_listen/tracks`
   and `.../return_tracks`. Upstream can only listen to *scalar* song properties,
   so nothing fires when tracks are added, deleted or reordered by hand.
+- **`abletonosc/clip_envelope.py`** — `/live/clip/add/envelope_events`,
+  `/live/clip/get/envelope_events`, `/live/clip/remove/envelope_events` and
+  `/live/clip/clear_envelope`. Upstream has no way to create, read or remove a
+  clip's automation. The contract is in `API.md` § "Clip envelopes
+  (automation)"; what a maintainer needs to keep:
+
+  - **Every address replies in-band**, `"ok"` or `"error", message`, echoing as
+    much of the identity as was parsed. Rejections log at `warning`, because an
+    `error` record is relayed to the client as a second datagram.
+  - **`add` replaces rather than stacks.** Live stacks a second event at an
+    existing time and raises on a third, so passing events straight through
+    would turn a re-sent datagram into a stray step and then a failure part-way
+    through the list.
+  - **Values are read through `Envelope.value_at_time`**, not from
+    `EnvelopeEvent.value`, which reads back in different units from the ones
+    `create_event` takes.
+  - **Seshat's pin bump needs a companion edit.** Its
+    `test/seshat/osc/vendored_addresses_test.exs` fails on any registering fork
+    file it does not list, so the bump must add
+    `@clip_envelope_file "priv/AbletonOSC/abletonosc/clip_envelope.py"` to
+    `@handler_files`. That test finds addresses by matching a literal
+    `add_handler("/live/...")`, which is why the module does not register them
+    in a loop. No Seshat runtime code changes.
+
+  Upstream files touched: `abletonosc/__init__.py` (one import), `manager.py`
+  (the handler list and the reload list) and `abletonosc/clip.py` (the comment
+  above `has_envelopes`).
 
 `browser.py`'s `preview_item` / `stop_preview` use the Live API calls proven by
 upstream PRs #204 and #192, with Seshat's own URI resolution and reply envelope.
@@ -1824,6 +1852,14 @@ submodule checkout `git submodule update --init` creates in Seshat) has only
   `tests_unit/test_path_safety.py` are the tripwires for the registrations and
   the rule; nothing Live-free can catch the reload ordering, so read the
   comments in `manager.py`.
+
+- **`abletonosc/__init__.py`'s imports and `manager.py`'s handler list, for
+  `clip_envelope.py` and `conversions.py`.** Both modules live entirely in
+  fork-owned files and are wired in only by those two upstream ones. Taking
+  either upstream file wholesale unregisters their addresses, and over UDP a
+  missing address looks like nothing at all. The unit tests construct the
+  handlers directly, so they do not catch a dropped handler-list entry; check
+  both files by eye.
 
 - **Anything touching `OSCServer.__init__`'s defaults or `process()`.** The
   loopback bind and the removed reply retargeting are both one-liners against

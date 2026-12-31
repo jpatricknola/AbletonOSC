@@ -127,6 +127,12 @@ ALIASES = {
         #--------------------------------------------------------------------------------
         "get_selected_notes": "/live/clip/get/selected_notes",
         "get_selected_notes_extended": "/live/clip/get/selected_notes_extended",
+        #--------------------------------------------------------------------------------
+        # The two envelope lookups are reached through the event addresses.
+        # clear_envelope needs no alias: its address ends in the member name.
+        #--------------------------------------------------------------------------------
+        "automation_envelope": "/live/clip/get/envelope_events",
+        "create_automation_envelope": "/live/clip/add/envelope_events",
     },
     #--------------------------------------------------------------------------------
     # /live/device/replace_sample is registered under the "device" prefix, whose
