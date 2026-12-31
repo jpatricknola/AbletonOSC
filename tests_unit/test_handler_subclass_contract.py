@@ -68,6 +68,12 @@ EXPECTED_IDENTIFIERS = {
     ("application.py", "ApplicationHandler"): "application",
     ("browser.py", "BrowserHandler"): "browser",
     ("clip.py", "ClipHandler"): "clip",
+    #--------------------------------------------------------------------------------
+    # "clip", not "clip_envelope": every address is clip-keyed and no listener
+    # is registered, so the identifier is never used as a push prefix. Same
+    # reasoning as conversions.py below.
+    #--------------------------------------------------------------------------------
+    ("clip_envelope.py", "ClipEnvelopeHandler"): "clip",
     ("clip_slot.py", "ClipSlotHandler"): "clip_slot",
     #--------------------------------------------------------------------------------
     # "clip", not "conversions": every address but one is clip-keyed, and the

@@ -163,6 +163,7 @@ class Manager(ControlSurface):
                 abletonosc.ReturnTrackHandler(self),
                 abletonosc.SongStructureHandler(self),
                 abletonosc.ConversionsHandler(self),
+                abletonosc.ClipEnvelopeHandler(self),
             ]
 
     def clear_api(self):
@@ -285,6 +286,11 @@ class Manager(ControlSurface):
             # nothing else from the package, so its position is otherwise free.
             #--------------------------------------------------------------------------------
             _reload("conversions")
+            #--------------------------------------------------------------------------------
+            # clip_envelope after handler, for the same reason: handler is the
+            # only package module it imports.
+            #--------------------------------------------------------------------------------
+            _reload("clip_envelope")
             #--------------------------------------------------------------------------------
             # The package itself last, so __init__.py re-executes its own
             # imports over the modules reloaded above. Its

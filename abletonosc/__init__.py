@@ -22,6 +22,7 @@ from .groove import GrooveHandler
 from .return_track import ReturnTrackHandler
 from .song_structure import SongStructureHandler
 from .conversions import ConversionsHandler
+from .clip_envelope import ClipEnvelopeHandler
 
 #--------------------------------------------------------------------------------
 # introspection exports no handler and registers no address: it is imported

@@ -26,7 +26,7 @@ that pretend to no Live *behaviour* whatsoever:
    deliberately: a `song` attribute (see the class docstring), because a
    handler may read `self.song` at *registration* time.
 2. _install_empty_live_stub() installs an *empty* module as
-   sys.modules["Live"] for the four loaders whose module does `import Live`
+   sys.modules["Live"] for the loaders whose module does `import Live`
    at module scope. Three of them dereference it only inside a callback, at
    call time: clip.py (Live.Clip.MidiNoteSpecification in clip_add_notes and
    make_note_specification), song.py (Live.Track.Track in get/track_data)
@@ -324,6 +324,18 @@ def load_conversions_module():
     load_handler_module()
     _install_empty_live_stub()
     return load_module("abletonosc.conversions")
+
+
+def load_clip_envelope_module():
+    """
+    Import the real `abletonosc.clip_envelope` beneath the synthetic root, over
+    the empty `Live` stub. Its only dereference is Live.Envelope.EnvelopeEvent,
+    inside make_envelope_event() at call time;
+    test_clip_envelope_events.py monkeypatches that function.
+    """
+    load_handler_module()
+    _install_empty_live_stub()
+    return load_module("abletonosc.clip_envelope")
 
 
 def load_song_module():

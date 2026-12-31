@@ -692,7 +692,8 @@ generic `_call_method` path, an exception in the generic `_set_property` path,
 and a handler returning something that is neither a tuple, a list of tuples,
 nor `None`. It does not cover every rejection in the fork — the browser and
 return/master handlers
-reply with their own `"error"`-tagged envelopes, and the four fork-added
+reply with their own `"error"`-tagged envelopes, as do the four
+[clip envelope addresses](#clip-envelopes-automation), and the four fork-added
 `/live/view/...` setters (`show_view`, `focus_view`, `hide_view`, `set/detail_clip`) fail
 silently by design. Upstream's four `/live/view/set/selected_*` setters have no
 guard: a bad index raises and comes back as a `"request"` error like any other
@@ -710,7 +711,9 @@ track (see [Track API](#track-api)). The whole list is validated before
 anything is sent, so a list containing a non-tuple produces the structured
 error above and **no** replies, never a partial fan-out.
 
-Those envelope handlers cost **two** datagrams per rejection, not one. Measured
+The browser and return/master handlers cost **two** datagrams per rejection, not
+one (the clip envelope addresses log at `warning`, which is not relayed, and so
+cost one). Measured
 2026-08-05, Live 12.4.3 — `get_track_devices` with `target: "return"` on return
 99 put both of these on the wire in the same millisecond:
 
@@ -1689,7 +1692,7 @@ ignored**. Sending fewer than two is a malformed request and answers on
 | `/live/clip/set/ram_mode` | `track_id, clip_id, ram_mode` | | Set RAM mode |
 | `/live/clip/get/warp_mode` | `track_id, clip_id` | `track_id, clip_id, warp_mode` | Warp mode (0=Beats, 1=Tones, 2=Texture, 3=Re-Pitch, 4=Complex, 6=Pro) |
 | `/live/clip/set/warp_mode` | `track_id, clip_id, warp_mode` | | Set warp mode |
-| `/live/clip/get/has_envelopes` | `track_id, clip_id` | `track_id, clip_id, has_envelopes` | ⚠️ **Seshat extension** — does this clip carry **any** envelope? (0=False, 1=True). The only way a client can see envelope data at all: no address authors envelopes, so importing a file through `/live/browser/load_item` is the only route by which expression data reaches a clip — and notes read back through `/live/clip/get/notes_extended` carry no expression field, so without this the difference between an import that carried pitch bend and one that carried only notes is invisible on the wire. **It says nothing more than "something is there"**: not which parameter owns the envelope, and not its values. Reading or writing contents would need `automation_envelope` / `create_automation_envelope`, which are in the LOM and unexposed (`FORK_GAPS.md`). Both are keyed by a `DeviceParameter`, i.e. device automation; whether any spelling of them reaches a MIDI clip's pitch-bend or CC lanes is **unmeasured** |
+| `/live/clip/get/has_envelopes` | `track_id, clip_id` | `track_id, clip_id, has_envelopes` | ⚠️ **Seshat extension** — does this clip carry **any** envelope? (0=False, 1=True). It answers only "something is there": not which parameter owns the envelope, and not its values. Contents are read and written one parameter at a time by the addresses in [Clip envelopes (automation)](#clip-envelopes-automation). It **stays true for an envelope emptied by `/live/clip/remove/envelope_events`**; only `/live/clip/clear_envelope` removes the envelope itself. For a MIDI file imported through `/live/browser/load_item`, this flag is the only sign on the wire that pitch-bend data arrived, because notes read back through `/live/clip/get/notes_extended` carry no expression field. The envelope addresses are keyed by a `DeviceParameter`, i.e. device automation; whether any spelling of them reaches a MIDI clip's pitch-bend or CC lanes is **unmeasured** |
 | `/live/clip/start_listen/has_envelopes` | `track_id, clip_id` | | ⚠️ **Seshat extension** — pushes on `/live/clip/get/has_envelopes`. Live's contract is that it notifies when the clip gains its first envelope or loses its last, not on every envelope edit |
 | `/live/clip/stop_listen/has_envelopes` | `track_id, clip_id` | | ⚠️ **Seshat extension** — stop listening |
 | `/live/clip/get/has_groove` | `track_id, clip_id` | `track_id, clip_id, has_groove` | Has groove? (0=False, 1=True). This is the flag `/live/clip/get/groove` is gated on — a clip whose `has_groove` is `0` reads `-1` there |
@@ -1880,6 +1883,114 @@ unlikely to be reached; it is now encodable rather than silently fatal
 - ⚠️ What `add_new_notes` returns. `add/notes_extended` is silent by design; if
   Live turns out to return the new notes, giving it a reply is a follow-up
   item, not a change to this contract.
+
+### Clip envelopes (automation)
+
+⚠️ **Seshat extension, added 2026-12-31** (SESHAT.md). Write, read back, trim and
+clear the automation of one parameter inside one **Session** clip. Everything
+stated as measured here was measured that day against Live 12.4.17, by calling
+the LOM members from a probe on a temporary MIDI clip. The handler itself has
+not yet run inside Live.
+
+| Address | Params | Response | Description |
+|---|---|---|---|
+| `/live/clip/add/envelope_events` | `track_id, clip_id, <target>, time, value, [time, value, ...]` | `track_id, clip_id, <target>, "ok", event_count` | Write breakpoints, creating the envelope if there is none and **replacing** any event already at a named time. `event_count` is the number of pairs in the request, not a read-back |
+| `/live/clip/get/envelope_events` | `track_id, clip_id, <target>, [start_time, end_time]` | `track_id, clip_id, <target>, "ok", [time, value, ...]` | The breakpoints in ascending time, all of them or those in the range. No pairs when there is no envelope or the range is empty. At most 512 events per reply |
+| `/live/clip/remove/envelope_events` | `track_id, clip_id, <target>, start_time, end_time` | `track_id, clip_id, <target>, "ok"` | Delete the breakpoints in the range. `"ok"` when there was nothing to delete. The envelope survives being emptied |
+| `/live/clip/clear_envelope` | `track_id, clip_id, <target>` | `track_id, clip_id, <target>, "ok"` | Remove the parameter's envelope entirely. `"ok"` when there was none |
+
+**`<target>`** is one to three arguments naming a parameter on the clip's own
+track:
+
+| Target | Arguments |
+|---|---|
+| Track volume | `"volume"` |
+| Track pan | `"panning"` |
+| Send | `"send", send_id` |
+| Device parameter | `"device", device_id, parameter_id` (top-level devices, as in `/live/device/*`) |
+
+The name is matched case-insensitively with surrounding whitespace ignored, and
+echoed in the spelling above. Indices sent as floats are truncated. A negative
+index is an error, never "from the end".
+
+**Every address always replies.** A failure is answered on the same address as
+`track_id, clip_id, <target>, "error", message`, never as a `"request"` error on
+`/live/error`, and echoes only as much as could be parsed:
+
+- `track_id` or `clip_id` missing or not a number: `"error", message`
+- target missing, unknown, or lacking an index: `track_id, clip_id, "error", message`
+- anything later: the full identity, then `"error", message`
+
+So **find the status as the first argument equal to `"ok"` or `"error"`**, not at
+a fixed position. Out-of-range indices (the message gives the real count), an
+empty clip slot, and any refusal by Live itself all arrive this way. A wildcard
+such as `/live/clip/get/*` also draws one `"error"` from `get/envelope_events`,
+since it carries no target.
+
+**Units.** `value` is the parameter's internal value, the one
+`/live/device/set/parameter/value` and `/live/track/set/volume`, `panning` and
+`send` take, in both directions. `time` is in beats on the clip's timeline.
+Live's own `EnvelopeEvent.value` is *not* in these units when read back (volume
+written as `0.2` reads `0.019`, a Reverb Input Freq written as `0.3` reads
+`292.32`), so the handler reads values with `Envelope.value_at_time` instead.
+
+**Shape.** Segments are straight lines in internal units. Before the first event
+the envelope holds the first event's value, and after the last event the last
+one's. To write a **step**, name one time twice in the same request: the first
+value arrives at that time, the second leaves it. A quantized parameter accepts
+any value in range but plays stepped. Curves are not exposed: a drawn curve
+reads back as its breakpoints only.
+
+**`add` validates the whole request before writing anything**: at least one
+pair, finite numbers, `|time| <= 100000`, each value within the parameter's
+`min`..`max`, and at most two pairs at one time. A request rejected here changes
+nothing and creates no empty envelope. The one failure that can leave the clip
+changed is Live raising during the write itself; the message then says how many
+events were written, and nothing is rolled back. Events before beat 0 or past
+the clip's end are accepted, because Live accepts them.
+
+**Time matching.** Times are float32 on the wire, and Live rounds them to its
+own grid, so a stored time rarely equals the sent one exactly. An event counts
+as being *at* time `t` when it is within `tol(t) = max(1e-6, |t| · 2⁻²³)` beats:
+`1e-6` up to about beat 8, then one float32 step (`7.6e-6` at beat 64, `1.2e-4`
+at beat 1000). `add` replaces events within that distance of each time it names,
+and `get` and `remove`, whose ranges include both ends, widen each bound by it.
+Re-sending an `add` is therefore idempotent, and a time read from `get` can be
+passed back to any of these addresses to name the same event.
+
+**Read precision.** The second value of a step is sampled `1e-6` beats after the
+step, so it is approximate: off by
+`(next_value - value) · 1e-6 / (next_time - time)`, and exact when the step is
+the last event.
+
+**Range limits.** `get` and `remove` reject a range given as anything other than
+two numbers (or none, for `get`), a start after the end, and a bound beyond
+±100000. A `get` that finds more than 512 events answers `"error"` with the
+count; narrow the range. The cap exists because macOS refuses a UDP datagram
+over 9216 bytes.
+
+**Session clips only, own-track parameters only.** `/live/clip/*` reaches no
+Arrangement clip, and Live refuses another track's parameters, the master volume
+and the song tempo.
+
+**Undo.** How many undo steps one `add` leaves is unmeasured. Wrap calls in
+`/live/song/begin_undo_step` / `end_undo_step`.
+
+**Still open** (each needs Live):
+
+- ⚠️ Creating an envelope on a Session **audio** clip. Reading one works;
+  creation was only tried on a MIDI clip. If Live refuses, its message arrives
+  as an `"error"`.
+- ⚠️ Whether a clip that is already playing picks up a new envelope, and whether
+  the ramp restarts on each launch. Assumed yes.
+- ⚠️ Live's exact time bounds. Writes work at `100000` and fail at `1e9`; ranges
+  work at `±1e6` and fail at `±1e7`.
+- ⚠️ Whether `/live/clip/start_listen/has_envelopes` pushes when `add` creates a
+  clip's first envelope. Expected from Live's contract, not observed.
+- ⚠️ Two events that round to the same stored time with equal values were seen to
+  leave one event, once. This is why `event_count` is the number sent.
+- ⚠️ The scaled half of the time tolerance rests on float32 arithmetic and has
+  not been exercised in Live. Only the `1e-6` floor rests on a measurement.
 
 ### Note windows match by start, and a read can be re-sent — after two conversions
 
@@ -2555,8 +2666,10 @@ path — so a query resolves instead of hanging.
   note ended at ~`81.7` (one measurement — the rounding rule behind it is not
   established). **Pitch-bend data in the file survives the import as clip
   envelope(s)**, confirmed on screen — read `/live/clip/get/has_envelopes` to see
-  that it arrived. Importing a file is currently the only route by which envelope
-  data reaches a clip, since no address authors one. A caller that needs the clip
+  that it arrived. Importing a file is the only known route by which
+  *pitch-bend/CC* data reaches a clip: the
+  [envelope addresses](#clip-envelopes-automation) write mixer and device
+  parameters only. A caller that needs the clip
   somewhere specific must find the new track (the set's track count grows by one)
   and move the clip itself.
 

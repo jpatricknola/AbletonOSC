@@ -481,36 +481,37 @@ all. The push *shape* is the open question, not the subscription: the
 nine-field flattened group of `/live/clip/get/notes_extended` is large, and
 resending the whole clip on every note edit is the naive answer.
 
-### `Clip` envelopes — the flag ships, the contents do not
+### `Clip` envelopes — what the event addresses leave out
 
-`has_envelopes` has shipped, as `/live/clip/get/has_envelopes` plus a listen
-pair. It is the whole of the envelope surface for now. The rest of the family —
-`automation_envelope`, `automation_envelopes`, `create_automation_envelope`,
-`clear_envelope`, `clear_all_envelopes` — is in the LOM and stays unexposed,
-listed in the generated table below like any other gap. They are not blocked,
-only unclaimed: each is keyed by a `DeviceParameter`, which the fork can already
-name as a `(track, device, parameter)` triple (see `track_identity.py`), so an
-address is buildable. What is missing is the measurement — a `DeviceParameter`
-addresses *device automation*, and **whether any spelling of these reaches a MIDI
-clip's pitch-bend or CC lanes is unmeasured**. Until someone measures it,
-importing a file through `/live/browser/load_item` is the only route by which
-envelope data is known to reach a clip, and `has_envelopes` is the only way to
-see that it did — it answers "something is there" and nothing about what or
-where.
+One parameter's automation in a Session clip can be written, read, trimmed and
+cleared: `/live/clip/add/envelope_events`, `/live/clip/get/envelope_events`,
+`/live/clip/remove/envelope_events` and `/live/clip/clear_envelope`, beside the
+`/live/clip/get/has_envelopes` flag and its listen pair. What was measured in
+building them (Live 12.4.17, 2026-12-31) is in `API.md` § "Clip envelopes
+(automation)". Still without an address:
 
-**What you get once you hold one** is now in the generated inventory, under
-*Walked but not diffed*: `Live.Envelope.Envelope` carries `value_at_time`,
-`events_in_range`, `create_event`, `insert_step` and `delete_events_in_range`,
-with `EnvelopeEvent` (`time`, `value`, `control_coefficients`) and
-`EnvelopeEventControlCoefficients` (`x1`, `y1`, `x2`, `y2`) beside it — i.e.
-breakpoint-level automation editing including curve shape. It was absent from
-this file until the report filter was widened, so anything sized against the
-`Clip`-side members alone was sized against half the work. Still tier 1:
-nothing here has been called.
+- **`Clip.automation_envelopes`** — no address lists *which* parameters carry an
+  envelope. Measured to work, and each `Envelope` exposes its `parameter`.
+- **`Clip.clear_all_envelopes`** — declined in issue #42: it would remove
+  automation the client cannot list first. Reconsider with the list above.
+- **Curves** — `EnvelopeEvent.control_coefficients` and
+  `EnvelopeEventControlCoefficients` (`x1`, `y1`, `x2`, `y2`). Events are written
+  with Live's defaults, and a read does not report them.
+- **`Envelope.insert_step`** — redundant: naming one time twice in `add` writes a
+  step.
+- **Targets the address cannot name** — parameters of devices nested in racks
+  (waiting on the device path resolver) and the mixer's `track_activator`, which
+  was measured to accept an envelope.
+- **MIDI pitch-bend and CC lanes** — whether any `DeviceParameter` reaches them
+  is unmeasured. Importing a file through `/live/browser/load_item` is the only
+  known route for that data, and `has_envelopes` the only sign that it arrived.
 
-(The generated table below still counts `has_envelopes` as a gap: the inventory
-is a `dump_lom` artifact and is not hand-edited. This prose is the record until
-the next dump.)
+(The generated tables below still count `has_envelopes`, `automation_envelope`,
+`create_automation_envelope` and `clear_envelope` as gaps. The inventory is a
+`dump_lom` artifact and is not hand-edited; this prose is the record until the
+next dump from a Live running this code. The `Live.Envelope.*` entries under
+*Walked but not diffed* stay regardless, because that section is not compared
+against the fork's addresses.)
 
 ### `DeviceParameter` — `re_enable_automation` and three listen pairs
 

@@ -409,8 +409,8 @@ which leave nothing in the Set, or by an LFO device whose phase is not tied to
 the clip's launch. Neither is stored with the clip or repeats reliably.
 
 **Planner notes:**
-- Source: issue #42, and `FORK_GAPS.md` § "`Clip` envelopes — the flag ships,
-  the contents do not". It is the envelope half of `CLOSING_THE_GAPS.md`'s
+- Source: issue #42, and `FORK_GAPS.md` § "`Clip` envelopes — what the event
+  addresses leave out". It is the envelope half of `CLOSING_THE_GAPS.md`'s
   "Clip automation envelopes" bucket; the `DeviceParameter` half
   (`re_enable_automation`, three listen pairs) is not part of this item.
 - Measured against Live 12.4.17 on 2026-12-31, and three results are not what
