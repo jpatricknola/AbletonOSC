@@ -13,6 +13,7 @@ differently in another version. Two of those measurements matter most here:
 """
 
 import struct
+import sys
 import types
 
 import pytest
@@ -324,6 +325,15 @@ def test_the_replace_tolerance_scales_with_the_time(ask, volume):
     assert volume.contents() == [(4.0, 0.25), (4.0 + 1.5e-6, 0.5), (40.0, 0.25)]
 
 
+def test_every_delete_runs_before_any_create(ask, volume):
+    #--------------------------------------------------------------------------------
+    # 0 and 9e-7 share a replace window and 1.8e-6 gets its own, which overlaps
+    # it. Deleting per window, between creates, would remove the event at 9e-7.
+    #--------------------------------------------------------------------------------
+    assert ask(ADD, 0, 0, "volume", 0.0, 0.25, 9e-7, 0.5, 1.8e-6, 0.75)[-2:] == ("ok", 3)
+    assert volume.contents() == [(0.0, 0.25), (f32(9e-7), 0.5), (f32(1.8e-6), 0.75)]
+
+
 def test_a_failure_part_way_through_says_how_much_was_written(ask, volume):
     volume.fail_on_create = 1
     assert_error(ask(ADD, 0, 0, "volume", 0.0, 0.25, 4.0, 0.5, 8.0, 0.5), (0, 0, "volume"),
@@ -350,6 +360,16 @@ def test_get_reads_both_sides_of_a_step(ask, volume):
     store(volume, (0.0, 0.25), (6.0, 0.25), (6.0, 0.75), (12.0, 0.5))
     reply = ask(GET, 0, 0, "volume")
     assert reply[4:] == pytest.approx((0.0, 0.25, 6.0, 0.25, 6.0, 0.75, 12.0, 0.5), abs=1e-6)
+
+
+def test_the_step_sample_offset_does_not_scale_with_time(ask, volume):
+    #--------------------------------------------------------------------------------
+    # At beat 1000 the time tolerance is 1.2e-4. Sampling that far past a step
+    # would land an eighth of the way to an event 2**-10 beats later.
+    #--------------------------------------------------------------------------------
+    store(volume, (1000.0, 0.1), (1000.0, 0.25), (1000.0 + 2.0 ** -10, 0.75))
+    reply = ask(GET, 0, 0, "volume")
+    assert reply[6:8] == pytest.approx((1000.0, 0.25), abs=0.002)
 
 
 def test_get_range_is_inclusive(ask, volume):
@@ -422,6 +442,24 @@ def test_clear_removes_the_envelope_and_is_ok_when_there_is_none(ask, clip, volu
 #--------------------------------------------------------------------------------
 # Helpers
 #--------------------------------------------------------------------------------
+
+def test_make_envelope_event_builds_a_live_envelope_event(monkeypatch):
+    #--------------------------------------------------------------------------------
+    # Every other test substitutes this function. This pins the name and the
+    # keywords it uses; it cannot show that Live accepts them.
+    #--------------------------------------------------------------------------------
+    module = load_clip_envelope_module()
+    built = object()
+    calls = []
+
+    def envelope_event(*args, **kwargs):
+        calls.append((args, kwargs))
+        return built
+
+    monkeypatch.setattr(sys.modules["Live"], "Envelope",
+                        types.SimpleNamespace(EnvelopeEvent=envelope_event), raising=False)
+    assert module.make_envelope_event(4.0, 0.5) is built
+    assert calls == [((), {"time": 4.0, "value": 0.5})]
 
 @pytest.mark.parametrize("time, expected", [
     (0.0, 1e-6), (8.0, 1e-6), (64.0, 64 * 2.0 ** -23), (-1000.0, 1000 * 2.0 ** -23),

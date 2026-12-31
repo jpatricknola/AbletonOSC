@@ -103,8 +103,8 @@ def time_tolerance(t):
     How far, in beats, a stored event may sit from the wire time `t` and still
     be the event at `t`.
 
-    The scaled term is one float32 step at `t`. Times are float32 on the wire in
-    both directions, and past beat 32 adjacent float32 values are more than 2e-6
+    The scaled term is one to two float32 steps at `t` (one at a power of two).
+    Times are float32 on the wire in both directions, and past beat 32 adjacent float32 values are more than 2e-6
     beats apart, so a time a client read back can be further than the floor
     from the event it names.
     """

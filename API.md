@@ -1934,12 +1934,13 @@ Live's own `EnvelopeEvent.value` is *not* in these units when read back (volume
 written as `0.2` reads `0.019`, a Reverb Input Freq written as `0.3` reads
 `292.32`), so the handler reads values with `Envelope.value_at_time` instead.
 
-**Shape.** Segments are straight lines in internal units. Before the first event
-the envelope holds the first event's value, and after the last event the last
-one's. To write a **step**, name one time twice in the same request: the first
-value arrives at that time, the second leaves it. A quantized parameter accepts
-any value in range but plays stepped. Curves are not exposed: a drawn curve
-reads back as its breakpoints only.
+**Shape.** Segments are straight lines in internal units. Before the first
+event the envelope holds the first event's value, and after the last event the
+last one's. To write a **step**, name one time twice in the same request: the
+first value arrives at that time, the second leaves it. A quantized parameter
+accepts any value in range but plays stepped, and `get` returns the stepped
+value, not the one sent (a `0.4` written to `Device On` sampled `0.0`). Curves
+are not exposed: a drawn curve reads back as its breakpoints only.
 
 **`add` validates the whole request before writing anything**: at least one
 pair, finite numbers, `|time| <= 100000`, each value within the parameter's
@@ -1951,12 +1952,13 @@ the clip's end are accepted, because Live accepts them.
 
 **Time matching.** Times are float32 on the wire, and Live rounds them to its
 own grid, so a stored time rarely equals the sent one exactly. An event counts
-as being *at* time `t` when it is within `tol(t) = max(1e-6, |t| · 2⁻²³)` beats:
-`1e-6` up to about beat 8, then one float32 step (`7.6e-6` at beat 64, `1.2e-4`
-at beat 1000). `add` replaces events within that distance of each time it names,
-and `get` and `remove`, whose ranges include both ends, widen each bound by it.
-Re-sending an `add` is therefore idempotent, and a time read from `get` can be
-passed back to any of these addresses to name the same event.
+as being *at* time `t` when it is within `tol(t) = max(1e-6, |t| · 2⁻²³)`
+beats: `1e-6` up to about beat 8, then one to two float32 steps (one at beat
+64, `7.6e-6`; about two at beat 1000, `1.2e-4`). `add` replaces events within
+that distance of each time it names, and `get` and `remove`, whose ranges
+include both ends, widen each bound by it. Re-sending an `add` is therefore
+idempotent, and a time read from `get` can be passed back to any of these
+addresses to name the same event.
 
 **Read precision.** The second value of a step is sampled `1e-6` beats after the
 step, so it is approximate: off by

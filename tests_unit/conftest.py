@@ -27,26 +27,27 @@ that pretend to no Live *behaviour* whatsoever:
    handler may read `self.song` at *registration* time.
 2. _install_empty_live_stub() installs an *empty* module as
    sys.modules["Live"] for the loaders whose module does `import Live`
-   at module scope. Three of them dereference it only inside a callback, at
+   at module scope. Five of them dereference it only inside a callback, at
    call time: clip.py (Live.Clip.MidiNoteSpecification in clip_add_notes and
-   make_note_specification), song.py (Live.Track.Track in get/track_data)
-   and view.py (Live.Application.get_application() in show_view /
-   get/is_view_visible / hide_view). An empty module satisfies the import,
-   and a test that dispatched one of those addresses without arranging for
-   the attribute would fail loudly on the missing name rather than quietly
-   exercising a fake Live.
+   make_note_specification), conversions.py (Live.Conversions),
+   clip_envelope.py (Live.Envelope.EnvelopeEvent), song.py (Live.Track.Track
+   in get/track_data) and view.py (Live.Application.get_application() in
+   show_view / get/is_view_visible / hide_view). An empty module satisfies
+   the import, and a test that reached one of those names without arranging
+   for the attribute would not quietly exercise a fake Live.
 
-   test_clip_notes.py is the one test module that dispatches such an
-   address — the two /live/clip/add/notes{,_extended} forms. It supplies
-   the missing name the way test_application.py supplies its application
+   A test that needs one of those names supplies it for its own duration.
+   test_clip_notes.py, for the two /live/clip/add/notes{,_extended} forms,
+   does it the way test_application.py supplies its application
    object: `monkeypatch.setattr(sys.modules["Live"], "Clip", ns,
    raising=False)` for the duration of a test, carrying a recording
    MidiNoteSpecification. monkeypatch deletes the attribute again at
    teardown, so the stub is empty again for every other test, and the
-   fake is visible only to the tests that asked for it. Nothing else in
-   the suite dispatches a Live-dereferencing address.
+   fake is visible only to the tests that asked for it. test_conversions.py
+   (Conversions), test_clip_envelope_events.py (Envelope) and
+   test_view_focus_reads.py (Application) do the same.
 
-   application.py is the fourth, and the one exception to "only inside a
+   application.py is the sixth, and the one exception to "only inside a
    callback": it needs the application object at *registration* time, to
    bind into the partial()s of its generic property loop. It reaches it
    through the module-level seam `abletonosc.application.get_application()`,
@@ -65,11 +66,12 @@ logging/typing/functools/.handler and the Live-free .track_callback /
 .track_identity / .path_safety, so load_device_module(), load_scene_module(),
 load_clip_slot_module(), load_track_module(), load_return_track_module() and
 load_groove_module() construct the real handlers on top of the
-Component stub alone; load_clip_module(), load_song_module(),
-load_view_module() and load_application_module() add the empty Live stub.
-Ten of the thirteen production handlers are therefore driven end to end
-(device, scene, clip_slot, track, return_track, groove, clip, song, view,
-application); browser.py, midimap.py and song_structure.py have no loader
+Component stub alone; load_clip_module(), load_conversions_module(),
+load_clip_envelope_module(), load_song_module(), load_view_module() and
+load_application_module() add the empty Live stub.
+Twelve of the fifteen production handlers are therefore driven end to end
+(device, scene, clip_slot, track, return_track, groove, clip, conversions,
+clip_envelope, song, view, application); browser.py, midimap.py and song_structure.py have no loader
 yet, because nothing has needed one.
 
 path_safety.py — the read-side import rule that clip_slot.py, track.py and

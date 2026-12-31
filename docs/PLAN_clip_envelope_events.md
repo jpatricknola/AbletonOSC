@@ -702,6 +702,6 @@ status as the first `"ok"`/`"error"` argument rather than at a fixed index.
    added in plan review on arithmetic alone (float32 spacing against the
    stored-time grid), after the probes, and no further probe is allowed in
    this lifecycle. The floor of `1e-6` is the measured part; the
-   `|t| · 2⁻²³` term only ever *widens* a window, by at most one float32 step,
-   so its failure mode is replacing or removing an event that the wire could
-   not have told apart from the named time anyway. Live verification check 8a.
+   `|t| · 2⁻²³` term only ever *widens* a window, to between one and two float32
+   steps, so its failure mode is replacing or removing an event at most that far
+   from the named time, which has no musical effect. Live verification check 8a.
