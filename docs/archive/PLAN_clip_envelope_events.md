@@ -1,3 +1,10 @@
+> **Archived 2026-12-31 — shipped.** This is the plan as written *before*
+> implementation; the code as merged may differ. The change lives in
+> `abletonosc/clip_envelope.py` and `API.md` § "Clip envelopes (automation)";
+> what has no address yet is in `FORK_GAPS.md` § "`Clip` envelopes — what the
+> event addresses leave out". The handler had not run inside Live when this was
+> archived: Live verification checks 1–9 and 8a below are all unrun.
+
 # Plan: Session clip envelopes — write, read and clear automation
 
 Roadmap item: **Expose Session clip envelopes: write, read and clear
