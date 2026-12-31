@@ -384,7 +384,50 @@ Groove PR that surfaced it.
   never-started case, which should still be a no-op or an error as today.
 - No dependencies.
 
-## #10 · Recover Live's argument names from the shipped binary
+## #10 · Expose Session clip envelopes: write, read and clear automation
+
+**Plan:** [docs/PLAN_clip_envelope_events.md](docs/PLAN_clip_envelope_events.md) —
+planned 2026-12-31 from
+[issue #42](https://github.com/jpatricknola/AbletonOSC/issues/42). Picked up
+ahead of rank because the issue was named explicitly; its position here is a
+gap bucket's ordinary one, below the defects.
+
+**Goal:** a client can write, read back, trim and clear the automation of one
+parameter inside one Session clip. Four addresses —
+`/live/clip/add/envelope_events`, `/live/clip/get/envelope_events`,
+`/live/clip/remove/envelope_events` and `/live/clip/clear_envelope` — each
+taking `track_id, clip_id` and a target (`"volume"`, `"panning"`,
+`"send", send_id` or `"device", device_id, parameter_id`), and each **always
+replying** with `"ok"` or `"error", message` so a failure is distinguishable
+from a dropped datagram. Values on the wire are the parameter's internal units,
+the ones the existing setters take.
+
+**Why:** `/live/clip/get/has_envelopes` says whether a clip carries any
+envelope and nothing can create, read or remove one. A fade, a filter sweep or
+a pitch drop can today only be approximated by timed setters during playback,
+which leave nothing in the Set, or by an LFO device whose phase is not tied to
+the clip's launch. Neither is stored with the clip or repeats reliably.
+
+**Planner notes:**
+- Source: issue #42, and `FORK_GAPS.md` § "`Clip` envelopes — the flag ships,
+  the contents do not". It is the envelope half of `CLOSING_THE_GAPS.md`'s
+  "Clip automation envelopes" bucket; the `DeviceParameter` half
+  (`re_enable_automation`, three listen pairs) is not part of this item.
+- Measured against Live 12.4.17 on 2026-12-31, and three results are not what
+  the member names suggest: an `EnvelopeEvent`'s `value` read back is **not**
+  in the units it was written in (read through `Envelope.value_at_time`
+  instead); a second event at an existing time **stacks** and a third raises;
+  and Live quantises event times, so an exact-time delete with a float32 time
+  can miss. `create_event` ramps linearly; `insert_step` is not needed.
+- Session clips only, own-track parameters only — Live refuses the rest.
+  Curves (`control_coefficients`), listing a clip's envelopes,
+  `clear_all_envelopes` and MIDI pitch-bend/CC lanes are out of scope and stay
+  in `FORK_GAPS.md`.
+- A reply larger than macOS's 9216-byte UDP datagram limit is silently never
+  sent, so the read has to cap itself and say so.
+- No dependencies.
+
+## #11 · Recover Live's argument names from the shipped binary
 
 **Goal:** a tool that extracts the `arg()` name literals from Live's
 Boost.Python registration table in the shipped binary, and a decision, per
